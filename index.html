@@ -1,0 +1,54 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ausgaben</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light dark;--bg:#f3f6f5;--fg:#14231f;--card:#fff;--ac:#0b6e5f;--mu:#5d6f6a;--neg:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1715;--fg:#e6efec;--card:#19241f;--ac:#4cc2ac;--mu:#98aaa4;--neg:#ff8a80}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px -apple-system,sans-serif;padding:env(safe-area-inset-top) 14px calc(90px + env(safe-area-inset-bottom))}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #8883}
+.card{background:var(--card);border-radius:12px;padding:4px 14px;margin:12px 0}
+input,select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid #8886;border-radius:8px;padding:9px;box-sizing:border-box}
+form input,form select{width:100%;margin:5px 0}button{color:var(--ac);font-weight:600}
+.big{font-size:2.3rem;font-weight:700;font-variant-numeric:tabular-nums}small{color:var(--mu)}.neg{color:var(--neg)}
+summary{display:flex;justify-content:space-between;padding:11px 0;font-weight:600}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}nav button{flex:1;border:0}
+</style><body><main></main><nav><button data-v="m">Monat</button><button data-v="n">Neu</button><button data-v="f">Fixkosten</button><button data-v="d">Daten</button></nav>
+<script>
+const K=['Haushalt','Abos','Shopping','Essen','Auto','Mila','Sonstiges'],$=s=>document.querySelector(s),eur=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';'),today=new Date(),iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+let S={e:[],inc:{},fix:[],start:iso(today)},view='m',mon=iso(today),edit=null;
+try{S=JSON.parse(localStorage.ausgaben)||S}catch{}
+const save=()=>{try{localStorage.ausgaben=JSON.stringify(S)}catch{alert('Speichern fehlgeschlagen')}};
+const due=(f,m)=>f.b&&m>=S.start&&(f.i==1||(f.d&&(+m.slice(5)-f.d+12)%f.i==0));
+const items=m=>[...S.e.map((e,n)=>({...e,n})).filter(e=>e.m==m),...S.fix.filter(f=>due(f,m)).map(f=>({...f,auto:1}))];
+const sum=a=>a.reduce((s,x)=>s+x.v,0),row=(l,r,a='')=>`<div class="row" ${a}><span>${l}</span><b>${r}</b></div>`;
+const opts=c=>K.map(k=>`<option ${k==c?'selected':''}>${k}</option>`).join('');
+const inc=m=>S.inc[m]??S.inc[Object.keys(S.inc).filter(k=>k<m).sort().pop()]??0;
+function draw(){let h='';
+if(view=='m'){const a=items(mon),out=sum(a),g=inc(mon)-out;
+h=`<div class="row"><input type="month" id="mon" value="${mon}"></div><p><small>Ausgaben</small><br><span class="big">${eur(out)}</span></p><div class="card">${row('Einnahmen (antippen)',eur(inc(mon)),'id="inc"')}${row('Gewinn / Verlust',`<span class="${g<0?'neg':''}">${eur(g)}</span>`)}</div>`;
+for(const k of K){const l=a.filter(x=>x.c==k);if(l.length)h+=`<details class="card"><summary><span>${k}</span><span>${eur(sum(l))}</span></summary>${l.map(x=>row(esc(x.t)+(x.auto?' <small>fix</small>':''),eur(x.v),x.auto?'':`data-e="${x.n}"`)).join('')}</details>`}}
+if(view=='n'){const e=edit!=null?S.e[edit]:{m:mon,c:'Essen',t:'',v:''};
+h=`<h2>${edit!=null?'Ausgabe ändern':'Neue Ausgabe'}</h2><form id="fe"><input name="v" inputmode="decimal" placeholder="Betrag in €" value="${String(e.v).replace('.',',')}" required><input name="t" placeholder="Wofür?" value="${esc(e.t)}" required><select name="c">${opts(e.c)}</select><input name="m" type="month" value="${e.m}" required><button>Speichern</button> ${edit!=null?'<button type="button" id="del">Löschen</button>':''}</form>`}
+if(view=='f'){const all=S.fix.reduce((s,f)=>s+f.v/f.i,0);
+h=`<p><small>Belastung pro Monat im Schnitt</small><br><span class="big">${eur(all)}</span></p>`;
+for(const k of K){const l=S.fix.map((f,n)=>({...f,n})).filter(f=>f.c==k);if(l.length)h+=`<div class="card">${row('<b>'+k+'</b>',eur(sum(l.map(f=>({v:f.v/f.i})))))}${l.map(f=>row(`${esc(f.t)}<br><small>${eur(f.v)} ${{1:'monatlich',3:'je Quartal',12:'jährlich'}[f.i]}${f.i>1?(f.d?', ab Monat '+f.d:', <span class="neg">Fälligkeit fehlt</span>'):''}${f.b?'':', nur Übersicht'}</small>`,eur(f.v/f.i),`data-f="${f.n}"`)).join('')}</div>`}
+const f=edit!=null?S.fix[edit]:{c:'Abos',t:'',v:'',i:1,d:'',b:true};
+h+=`<h3 id="ff">${edit!=null?'Fixkosten ändern':'Neue Fixkosten'}</h3><form id="fx"><input name="t" placeholder="Bezeichnung" value="${esc(f.t)}" required><input name="v" inputmode="decimal" placeholder="Betrag je Abbuchung" value="${String(f.v).replace('.',',')}" required><select name="c">${opts(f.c)}</select><select name="i">${[[1,'monatlich'],[3,'quartalsweise'],[12,'jährlich']].map(([v,l])=>`<option value="${v}" ${v==f.i?'selected':''}>${l}</option>`).join('')}</select><input name="d" type="number" min="1" max="12" placeholder="Fälligkeitsmonat (1–12)" value="${f.d||''}"><label><input type="checkbox" name="b" style="width:auto" ${f.b?'checked':''}> im Monat buchen</label><br><button>Speichern</button> ${edit!=null?'<button type="button" id="del">Löschen</button>':''}</form>`}
+if(view=='d')h=`<h2>Daten</h2><p>Importieren ersetzt alle Daten in der App.</p><p><input type="file" id="imp" accept=".json"></p><button id="exp">Sicherung speichern</button>`;
+$('main').innerHTML=h}
+const num=s=>parseFloat(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s);
+onclick=ev=>{const t=ev.target.closest('[data-v],[data-e],[data-f],#del,#inc,#exp');if(!t)return;
+if(t.dataset.v){view=t.dataset.v;edit=null}
+else if(t.dataset.e){view='n';edit=+t.dataset.e}
+else if(t.dataset.f){edit=+t.dataset.f;draw();$('#ff').scrollIntoView();return}
+else if(t.id=='del'){if(!confirm('Wirklich löschen?'))return;(view=='f'?S.fix:S.e).splice(edit,1);edit=null;if(view=='n')view='m';save()}
+else if(t.id=='inc'){const v=num(prompt('Einnahmen im Monat',String(inc(mon)).replace('.',','))||'');if(isNaN(v))return;S.inc[mon]=v;save()}
+else{const file=new File([JSON.stringify(S)],`ausgaben-${iso(today)}.json`,{type:'application/json'});if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()}return}
+draw()};
+onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));d.v=num(d.v);if(isNaN(d.v))return alert('Bitte einen Betrag eingeben');
+if(ev.target.id=='fx'){d.i=+d.i;d.d=+d.d||null;d.b=!!d.b;edit!=null?S.fix[edit]=d:S.fix.push(d)}
+else{edit!=null?S.e[edit]=d:S.e.push(d);mon=d.m;view='m'}edit=null;save();draw()};
+onchange=async ev=>{const t=ev.target;if(t.id=='mon'&&t.value){mon=t.value;draw()}
+if(t.id=='imp'){try{const d=JSON.parse(await t.files[0].text());if(!d.e||!d.fix)throw 0;if(!confirm('Alle Daten ersetzen?'))return;S=d;save();view='m';draw()}catch{alert('Keine gültige Datendatei')}}};
+navigator.serviceWorker?.register('sw.js');navigator.storage?.persist?.();draw();
+</script></html>
