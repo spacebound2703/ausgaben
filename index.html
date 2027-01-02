@@ -19,6 +19,7 @@ h2{font-size:28px;letter-spacing:-.5px;margin:0 0 16px}h3{font-size:17px;margin:
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:0 24px calc(env(safe-area-inset-bottom) + 6px)}nav div{display:flex;justify-content:space-between}
 nav div button{height:44px;font-size:14px;color:var(--mu)}nav .on{color:var(--ac);font-weight:700}
 dialog{width:100%;max-width:100%;max-height:92%;margin:auto 0 0;border:0;border-radius:28px 28px 0 0;background:var(--bg);color:var(--fg);padding:20px}dialog::backdrop{background:#0008}
+details{border-bottom:1px solid var(--line)}summary{display:flex;gap:10px;align-items:center;min-height:52px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::before{content:"›";width:14px;font-size:22px;color:var(--mu)}details[open] summary::before{transform:rotate(90deg)}details .row{padding-left:24px;border-top:1px solid var(--line)}details .row:first-of-type{border-top:1px solid var(--line)}
 </style><body><main></main>
 <nav><button class="go" data-a="add">Ausgabe erfassen</button><div><button data-v="m">Monat</button><button data-v="g">Grundlast</button><button data-v="w">Wiederkehrend</button><button data-v="d">Daten</button></div></nav><dialog></dialog>
 <script>
@@ -37,12 +38,14 @@ const items=m=>[...S.x.map((e,n)=>({...e,n,k:'x'})).filter(e=>e.date.startsWith(
 const row=(attr,ico,title,sub,val)=>`<button class="row" ${attr}><span>${ico}</span><span class="gr">${esc(title)}<br><small>${sub}</small></span><b>${eur(val)}</b></button>`;
 const hero=(top,label,val,more='')=>`<div class="hero">${top}<small>${label}</small><div class="big">${eur(val)}</div>${more}</div>`;
 const card=h=>`<div class="card">${h}</div>`;
+const open=new Set();
+addEventListener('toggle',ev=>{const k=ev.target.dataset?.c;if(k)open[ev.target.open?'add':'delete'](k)},true);
 function draw(){let h='';
 if(view=='m'){const all=items(mon),a=all.filter(x=>!x.ein),ein=all.filter(x=>x.ein),total=sum(a.map(x=>x.v)),inc=sum(ein.map(x=>x.v)),saldo=Math.round((inc-total)*100)/100,prev=sum(items(mstr(nr(mon)-1)).filter(x=>!x.ein).map(x=>x.v));
 h=`<div class="mon"><button data-s="-1" aria-label="Voriger Monat">‹</button><h1>${name(mon)}</h1><button data-s="1" aria-label="Nächster Monat">›</button></div><small>${saldo<0?'Fehlbetrag':'Noch übrig'}</small><div class="big ${saldo<0?'neg':''}" id="saldo">${eur(saldo)}</div><div class="bar"><i style="width:${inc?Math.min(100,total/inc*100):total?100:0}%${saldo<0?';background:var(--neg)':''}"></i></div><div class="split"><small>Ausgaben <span id="total">${eur(total)}</span></small><small>Einnahmen ${eur(inc)}</small></div><div class="split"><small>Vormonat ${eur(prev)}</small><small>Wiederkehrend ${eur(sum(a.filter(x=>x.k=='r').map(x=>x.v)))}</small></div><div class="quick">${Object.keys(QUICK).map(q=>`<button data-q="${q}">${q}</button>`).join('')}</div><button class="link" data-a="ein">+ Einnahme erfassen</button>`;
 const line=x=>row(`data-k="${x.k}" data-n="${x.n}"`,'',x.t,de(x.date)+(x.k=='r'?' · '+IV[x.i]:''),x.v);
 const c=Object.keys(CAT).map(k=>[k,sum(a.filter(x=>x.c==k).map(x=>x.v))]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
-h+=a.length?'<h3>Kategorien</h3>'+c.map(([k,v])=>`<div class="row"><span class="gr">${k}</span><b>${eur(v)}</b></div>`).join('').replace(/^/,'<div>')+'</div><h3>Buchungen</h3>'+card(a.map(line).join('')):'<p><small>Noch keine Ausgaben in diesem Monat.</small></p>';if(ein.length)h+='<h3>Einnahmen</h3>'+card(ein.map(line).join(''))}
+h+=a.length?'<h3>Kategorien</h3>'+c.map(([k,v])=>`<details data-c="${k}" ${open.has(k)?'open':''}><summary><span class="gr">${k}</span><b>${eur(v)}</b></summary>${a.filter(x=>x.c==k).map(line).join('')}</details>`).join(''):'<p><small>Noch keine Ausgaben in diesem Monat.</small></p>';if(ein.length)h+='<h3>Einnahmen</h3>'+card(ein.map(line).join(''))}
 if(view=='g'){const per=x=>x.v/x.i,share=p=>sum(S.g.map(x=>x.p==p?per(x):x.p==2?per(x)/2:0)),total=sum(S.g.map(per));
 h=hero('','Grundbelastung pro Monat',total,`<small>${esc(S.p[0])}: ${eur(share(0))} · ${esc(S.p[1])}: ${eur(share(1))}</small>`);
 h+=[0,1,2].map(p=>{const l=S.g.map((x,n)=>({...x,n})).filter(x=>x.p==p);return l.length?`<h3>${p==2?'Gemeinsam (je zur Hälfte)':esc(S.p[p])}: ${eur(sum(l.map(per)))}</h3>`+card(l.map(x=>row(`data-k="g" data-n="${x.n}"`,'',x.t,eur(x.v)+' '+IV[x.i],per(x))).join('')):''}).join('')}
