@@ -52,17 +52,19 @@ if(view=='d')h=`<h2>Daten</h2><button class="go" data-a="names">Namen ändern</b
 $('main').innerHTML=h;$('nav .go').textContent=view=='g'?'Posten erfassen':'Ausgabe erfassen';document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==view))}
 const chips=(n,o,sel)=>`<div class="chips">${o.map(([v,l])=>`<label><input type="radio" name="${n}" value="${v}" ${v==sel?'checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`;
 const sel=(o,v)=>`<select class="f" name="i" aria-label="Turnus">${o.map(i=>`<option value="${i}" ${i==v?'selected':''}>${IV[i]}</option>`).join('')}</select>`;
+const endM=m=>{const n=today().slice(0,7);return m>n?m:n};
 function sheet(k,n,m=mon,ein=false,q){const old=n!=null?S[k][n]:null,g=k=='g';if(old)ein=!!old.ein;ed={k,n,m,ein};
 const x=old||{v:'',t:'',c:'Lebensmittel',i:g?1:0,p:2,date:mon==today().slice(0,7)?today():mon+'-01'};
 if(q){x.t=q;x.c=QUICK[q]}
 const date=old&&k=='r'?dateIn(old,m):x.date;
-$('dialog').innerHTML=`<form><b>${g?'Grundbelastung':(k=='r'?'Wiederkehrende ':'')+(ein?'Einnahme':'Ausgabe')}</b><input class="f amt" name="v" inputmode="decimal" aria-label="Betrag" placeholder="0,00 €" value="${String(x.v).replace('.',',')}" required ${old?'':'autofocus'}>${g||ein?'':chips('c',Object.keys(CAT).map(c=>[c,CAT[c]+' '+c]),x.c)}<input class="f" name="t" aria-label="Bezeichnung" placeholder="Bezeichnung${g?'':' (optional)'}" value="${esc(x.t)}" ${g?'required':''}>${g?chips('p',[[0,S.p[0]],[1,S.p[1]],[2,'Gemeinsam']],x.p)+sel([1,3,6,12],x.i):`<input class="f" type="date" name="date" aria-label="Datum" value="${date}" required>${sel([0,1,3,6,12],x.i||0)}`}${old&&k=='r'?`<small>Änderungen gelten ab ${name(m)}.</small>`:''}<button class="go">Speichern</button><div class="row"><button type="button" class="gr" data-a="close">Abbrechen</button>${old?`<button type="button" data-a="del" style="color:#e0483d">${k=='r'?'Ab diesem Monat beenden':'Löschen'}</button>`:''}</div></form>`;$('dialog').showModal()}
+$('dialog').innerHTML=`<form><b>${g?'Grundbelastung':(k=='r'?'Wiederkehrende ':'')+(ein?'Einnahme':'Ausgabe')}</b><input class="f amt" name="v" inputmode="decimal" aria-label="Betrag" placeholder="0,00 €" value="${String(x.v).replace('.',',')}" required ${old?'':'autofocus'}>${g||ein?'':chips('c',Object.keys(CAT).map(c=>[c,CAT[c]+' '+c]),x.c)}<input class="f" name="t" aria-label="Bezeichnung" placeholder="Bezeichnung${g?'':' (optional)'}" value="${esc(x.t)}" ${g?'required':''}>${g?chips('p',[[0,S.p[0]],[1,S.p[1]],[2,'Gemeinsam']],x.p)+sel([1,3,6,12],x.i):`<input class="f" type="date" name="date" aria-label="Datum" value="${date}" required>${sel([0,1,3,6,12],x.i||0)}`}${old&&k=='r'?`<small>Änderungen gelten ab ${name(m)}.</small>`:''}<button class="go">Speichern</button><div class="row"><button type="button" class="gr" data-a="close">Abbrechen</button>${old?`<button type="button" data-a="del" style="color:var(--neg)">${k=='r'?'Beenden ab '+name(endM(m)):'Löschen'}</button>`:''}</div>${old&&k=='r'?'<button type="button" data-a="wipe" style="color:var(--neg);width:100%;min-height:44px">Komplett löschen (alle Monate)</button>':''}</form>`;$('dialog').showModal()}
 const num=s=>parseFloat(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s);
 onclick=ev=>{const t=ev.target.closest('button');if(!t)return;const d=t.dataset;
 if(d.v)view=d.v;else if(d.s)mon=mstr(nr(mon)+ +d.s);else if(d.q)return sheet('x',null,mon,false,d.q);else if(d.k)return sheet(d.k,+d.n,d.m);
 else if(d.a=='add')return sheet(view=='g'?'g':'x');else if(d.a=='ein')return sheet('x',null,mon,true);else if(d.a=='gadd')return sheet('g');
 else if(d.a=='close')return $('dialog').close();
-else if(d.a=='del'){if(!confirm('Wirklich?'))return;const{k,n,m}=ed;if(k=='r'&&m>S.r[n].from.slice(0,7))S.r[n].to=m;else S[k].splice(n,1);save();$('dialog').close()}
+else if(d.a=='del'){const{k,n,m}=ed;if(k=='r'){const o=S.r[n],end=endM(m);if(!confirm(o.t+' ab '+name(end)+' beenden? Frühere Monate bleiben erhalten.'))return;if(end>o.from.slice(0,7))o.to=o.to&&o.to<end?o.to:end;else S.r.splice(n,1)}else{if(!confirm('Wirklich löschen?'))return;S[k].splice(n,1)}save();$('dialog').close()}
+else if(d.a=='wipe'){const o=S.r[ed.n];if(!confirm(o.t+' aus ALLEN Monaten löschen, auch aus vergangenen?'))return;S.r=S.r.filter(x=>x!==o&&!(o.gid&&x.gid==o.gid));save();$('dialog').close()}
 else if(d.a=='names'){for(const i of[0,1])S.p[i]=prompt('Name',S.p[i])||S.p[i];save()}
 else if(d.a=='exp'){const f=new File([JSON.stringify(S)],'ausgaben-'+today()+'.json',{type:'application/json'});if(navigator.canShare?.({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}return}
 else return;draw()};
@@ -71,7 +73,7 @@ if(k=='g'){d.p=+d.p;n!=null?S.g[n]=d:S.g.push(d)}
 else{d.t=d.t.trim()||(ein?'Einnahme':d.c);const m=d.date.slice(0,7),rec=d.i>0,e=rec?{t:d.t,v:d.v,c:d.c,i:d.i,from:d.date}:{t:d.t,v:d.v,c:d.c,date:d.date};if(ein){e.ein=true;delete e.c}
 if(n==null)S[rec?'r':'x'].push(e);
 else if(k=='x'){if(rec){S.x.splice(n,1);S.r.push(e)}else S.x[n]=e}
-else{const o=S.r[n],later=m>o.from.slice(0,7),end=o.to;if(later)o.to=m;else S.r.splice(n,1);if(rec)S.r.push(end&&end>m?{...e,to:end}:e);else S.x.push(e)}
+else{const o=S.r[n],later=m>o.from.slice(0,7),end=o.to;if(rec){e.gid=o.gid||Date.now().toString(36);if(later)o.gid=e.gid}if(later)o.to=m;else S.r.splice(n,1);if(rec)S.r.push(end&&end>m?{...e,to:end}:e);else S.x.push(e)}
 mon=m}
 save();$('dialog').close();draw()};
 onchange=async ev=>{if(ev.target.id!='imp')return;try{const d=JSON.parse(await ev.target.files[0].text());if(!d.x||!d.r||!d.g)throw 0;if(d.add){if((S.done||[]).includes(d.add))return alert('Diese Daten sind schon vorhanden.');if(!confirm('Daten zu deinen Einträgen hinzufügen?'))return;for(const k of['x','r','g'])S[k].push(...d[k]);if(S.p[0]=='Ich'&&S.p[1]=='Meine Frau')S.p=d.p;(S.done=S.done||[]).push(d.add)}else{if(!confirm('Alle Daten ersetzen?'))return;S=d}migrate();save();view='m';draw()}catch{alert('Keine gültige Sicherung dieser App-Version')}};
